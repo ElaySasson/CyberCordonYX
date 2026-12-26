@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CordonYX POC</string>
+    <string name="server_label">כתובת ה-IP של המחשב שמריץ את השרת</string>
+    <string name="server_hint" translatable="false">192.168.1.20</string>
+    <string name="owner_title">טלפון A – הבעלים</string>
+    <string name="start_share">התחל שיתוף מסך</string>
+    <string name="stop_share">עצור שיתוף</string>
+    <string name="helper_title">טלפון B – העוזר</string>
+    <string name="code_hint">קוד בן 6 ספרות מטלפון A</string>
+    <string name="watch">צפה במסך</string>
+    <string name="log_title">יומן אירועים</string>
+    <string name="need_server">הזן את כתובת ה-IP של המחשב</string>
+    <string name="need_code">הזן קוד בן 6 ספרות</string>
+    <string name="need_overlay">אשר ל-CordonYX "הצגה מעל אפליקציות אחרות", וחזור ללחוץ על התחלה</string>
+    <string name="consent_denied">שיתוף המסך לא אושר</string>
+    <string name="not_sharing">לא משתף כרגע</string>
+    <string name="sharing_code">משתף. קוד לעוזר: %1$s</string>
+    <string name="channel_name">שיתוף מסך</string>
+    <string name="notification_title">המסך שלך משותף עם העוזר</string>
+    <string name="notification_text">האזור שבתוך המסגרת מוסתר. קוד: %1$s</string>
+    <string name="viewer_connecting">מתחבר לשרת…</string>
+    <string name="viewer_waiting">מחובר לשרת, ממתין לטלפון A…</string>
+    <string name="viewer_peer_left">טלפון A התנתק. ממתין שיחזור…</string>
+    <string name="viewer_no_server">אין חיבור לשרת. מנסה שוב…</string>
+    <string name="viewer_no_session">אין שיתוף פעיל עם הקוד הזה</string>
+    <string name="viewer_room_full">כבר מחובר עוזר לשיתוף הזה</string>
+    <string name="viewer_bad_address">כתובת השרת לא תקינה</string>
+    <string name="viewer_ice_failed">החיבור הישיר בין הטלפונים נכשל. ודא ששניהם באותה רשת Wi-Fi</string>
+    <string name="allow_control">אפשר לעוזר לשלוט במסך</string>
+    <string name="need_accessibility">הפעל את "CordonYX – שליטה מרחוק" במסך הנגישות, וחזור להדליק את המתג</string>
+    <string name="control_service_label">CordonYX – שליטה מרחוק</string>
+    <string name="control_service_description">מאפשר לעוזר ללחוץ ולגלול במסך שלך בזמן שיתוף, רק אחרי שהדלקת את המתג באפליקציה. לחיצות בתוך המסגרת הכתומה נחסמות.</string>
+    <string name="key_back">חזור</string>
+    <string name="key_home">בית</string>
+    <string name="test_skip_local">בדיקה: שלח גם נגיעות בתוך הריבוע</string>
+    <string name="control_off">צפייה בלבד. הבעלים לא אישר שליטה</string>
+    <string name="control_on">שליטה פעילה</string>
+    <string name="blocked_here">נחסם כאן: נגיעה בריבוע</string>
+    <string name="blocked_by_owner">נחסם אצל הבעלים: נגיעה בריבוע</string>
+    <string name="touch_done">בוצע</string>
+    <string name="touch_failed">לא בוצע: %1$s</string>
+    <string name="one_finger">אפשר לשלוט באצבע אחת בלבד</string>
+</resources>
