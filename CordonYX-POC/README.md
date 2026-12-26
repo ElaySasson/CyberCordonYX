@@ -1,194 +1,102 @@
-<div dir="rtl">
+# CordonYX POC
 
-# CordonYX – אב-טיפוס (POC)
+An Android app for remote help. Device A shares its screen. Device B watches it and can control it.
 
-טלפון A משדר את המסך שלו לטלפון B. ריבוע במרכז המסך (40% מהצלע הקצרה) נצבע בשחור **בטלפון A, לפני הקידוד**. בעל הטלפון רואה את המסך המלא, עם מסגרת כתומה סביב האזור המוסתר.
+A square in the middle of the screen is **private**. Device B sees it as black and cannot touch it. The owner of device A sees the full screen, with an orange frame around the private square.
 
-## 1. ארכיטקטורה
+## What you need
 
-</div>
+- A computer (Mac or Windows)
+- Two Android phones or tablets (Android 8 or newer)
+- A USB cable that can transfer data
+- [Node.js](https://nodejs.org) and [Android Studio](https://developer.android.com/studio)
+- All devices on the **same Wi-Fi network**
 
-```
-Phone A                                                            Phone B
-Screen -> MediaProjection -> ScreenCapturerAndroid (GPU frame)
-                                   |
-                       MaskingCapturerObserver
-                       copy to memory, paint square black
-                                   |
-                         VideoSource -> encoder == WebRTC, encrypted ==> decoder -> SurfaceViewRenderer
-                                                  (direct, over Wi-Fi)           -> pixel check
-BorderOverlay (orange frame above all apps)
+## Step 1: Start the server
 
-Phone A <---- WebSocket ----> Node.js server <---- WebSocket ----> Phone B
-              (introduction only: offer / answer / ICE, never video)
-```
-
-<div dir="rtl">
-
-הנקודה החשובה: רכיב הצילום מכיר רק את `MaskingCapturerObserver`, ורק הוא מכיר את מקור הווידאו של WebRTC. לכן אין בקוד מסלול שבו פריים לא ממוסך מגיע למקודד. אם משהו נכשל בפריים, הפריים נזרק ולא נשלח.
-
-## 2. מה עושה כל קובץ
-
-הקוד נמצא ב-`android/app/src/main/java/com/cordonyx/poc`.
-
-| קובץ | תפקיד |
-|---|---|
-| `MaskGeometry.kt` | מחשב היכן הריבוע. גם המסגרת וגם ההסתרה משתמשות בו, ולכן הן תמיד חופפות |
-| `FrameMasker.kt` | דורס את הפיקסלים בריבוע בשחור, וגם מודד פיקסלים עבור הבדיקה בטלפון B |
-| `MaskingCapturerObserver.kt` | שער האבטחה: מקבל כל פריים, מסתיר, ורק אז מעביר ל-WebRTC |
-| `BorderOverlay.kt` | המסגרת הכתומה מעל כל האפליקציות |
-| `ScreenShareService.kt` | השירות של טלפון A: מפעיל צילום, הסתרה, מסגרת ושידור |
-| `PeerLink.kt` | חיבור WebRTC אחד. משמש את שני הטלפונים |
-| `SignalingClient.kt` | חיבור WebSocket לשרת, עם התחברות מחדש |
-| `RtcCore.kt` | יוצר את מנוע WebRTC פעם אחת |
-| `MainActivity.kt` | מסך הפתיחה: שיתוף או צפייה, והרשאות |
-| `ViewerActivity.kt` | מסך הצפייה בטלפון B, כולל מדידת הפיקסלים שהתקבלו |
-| `RemoteControlService.kt` | שירות נגישות בטלפון A שמבצע את הנגיעות של העוזר |
-| `ControlPolicy.kt` | הכלל: האם נגיעה או החלקה עוברת בריבוע. כולל בדיקות ב-`ControlPolicyTest.kt` |
-| `ControlMessages.kt` | מבנה ההודעות בין הטלפונים |
-| `StrokeRecorder.kt` | מקליט בטלפון B את תנועת האצבע |
-| `ShareState.kt` | יומן האירועים שמופיע במסך הפתיחה |
-| `MaskTest.kt` (בתיקיית `test`) | בדיקות אוטומטיות להסתרה, רצות על המחשב |
-| `server/server.js` | שרת האיתות |
-
-## 3. התקנה והרצה
-
-### א. מה צריך
-- Android Studio בגרסה היציבה האחרונה: https://developer.android.com/studio
-- Node.js בגרסת LTS: https://nodejs.org
-- שני טלפונים עם Android 8 ומעלה, וכבל USB שמעביר נתונים
-- המחשב ושני הטלפונים על אותה רשת Wi-Fi
-
-### ב. הפעלת השרת
-פתח טרמינל בתיקיית `server` והרץ:
-
-</div>
+Open a terminal in the `server` folder and run:
 
 ```
 npm install
 npm start
 ```
 
-<div dir="rtl">
+Write down the Wi-Fi address it prints, for example `192.168.1.35`. Keep the window open.
 
-השרת מדפיס את כתובות המחשב. בחר את הכתובת של ה-Wi-Fi, למשל `192.168.1.20`.
+**Check:** open `http://YOUR_ADDRESS:8080` in the browser of each device. You should see `CordonYX signaling server is running`.
 
-- אם Windows שואל על חומת האש, אשר ל-Node.js גישה ב**רשתות פרטיות**.
-- אם PowerShell חוסם את `npm`, הרץ `npm.cmd install` ואז `npm.cmd start`.
-- **בדיקה לפני שממשיכים:** פתח בדפדפן של כל טלפון את `http://192.168.1.20:8080` (עם הכתובת שלך). אמור להופיע `CordonYX signaling server is running`. אם לא, הבעיה ברשת או בחומת האש ולא באפליקציה.
+## Step 2: Prepare each device
 
-### ג. פתיחת הפרויקט
-1. ב-Android Studio: **Open**, ובחר את התיקייה `android` (לא את התיקייה שמעליה).
-2. המתן לסיום Gradle Sync. בפעם הראשונה הוא מוריד קבצים מהאינטרנט.
-3. אם חסר Android SDK 36, לחץ על הקישור להתקנה שמופיע בהודעה.
-4. אם מוצע לשדרג את Android Gradle Plugin, אפשר לדחות.
+1. Open **Settings > About phone** and tap **Build number** 7 times.
+   - Samsung: it is inside **Software information**.
+   - Xiaomi / POCO: tap **MIUI version** instead.
+2. Open **Developer options** and turn on **USB debugging**.
+3. Xiaomi / POCO: also turn on **Install via USB**.
 
-### ד. הכנת כל טלפון
-1. הגדרות > אודות הטלפון > הקש 7 פעמים על "מספר Build".
-2. הגדרות > אפשרויות למפתחים > הפעל **ניפוי באגים ב-USB**.
-3. חבר למחשב ואשר את ההודעה על המסך. ב-Xiaomi צריך בדרך כלל להפעיל גם "התקנה דרך USB".
+## Step 3: Install the app
 
-### ה. התקנה
-בחר את הטלפון ברשימה שבראש Android Studio ולחץ Run ▶. חזור על כך עם הטלפון השני. זו אותה אפליקציה בשניהם.
+1. In Android Studio choose **File > Open** and select the `android` folder.
+2. Wait until the project finishes loading.
+3. Connect a device and approve the message on its screen.
+4. Choose the device at the top and press the green **Run** button.
+5. Do the same with the second device.
 
-### ו. הפעלה
-1. **טלפון A:** הזן את כתובת המחשב ולחץ "התחל שיתוף מסך". בפעם הראשונה תועבר להגדרות. אשר "הצגה מעל אפליקציות אחרות", חזור ולחץ שוב.
-2. אשר את חלון השיתוף של אנדרואיד. מופיעים קוד בן 6 ספרות ומסגרת כתומה.
-3. **טלפון B:** הזן את אותה כתובת ואת הקוד, ולחץ "צפה במסך".
+## Step 4: Share the screen
 
-## 3א. שליטה מרחוק
+The app buttons are in Hebrew, so their position is given here.
 
-### איך זה עובד
-טלפון B שולח כל נגיעה בערוץ מוצפן של WebRTC. טלפון A בודק אותה ב-`ScreenShareService.onControl`, ורק אם כל המסלול מחוץ לריבוע הוא מבצע אותה.
+**On device A:**
 
-- **ההגבלה חלה רק על העוזר.** האצבע של הבעלים לא עוברת בבדיקה הזו, ולכן הוא יכול לגעת בכל המסך.
-- **האכיפה נמצאת בטלפון A.** גם טלפון B בודק, אבל רק כדי להגיב מהר. אם האכיפה הייתה רק ב-B, מי שמשנה את האפליקציה ב-B היה עוקף אותה.
+1. Type the server address in the top field (only numbers and dots).
+2. Press the first button (**Start sharing**).
+3. The first time, allow **display over other apps**, go back and press it again.
+4. Approve the screen sharing. A **6-digit code** appears.
 
-### הפעלה
-1. בטלפון A, אחרי שהתחיל שיתוף, הדלק את **אפשר לעוזר לשלוט במסך**.
-2. בפעם הראשונה ייפתח מסך הנגישות. מצא את **CordonYX – שליטה מרחוק** (בסמסונג: תחת "יישומים מותקנים"), הפעל ואשר.
-3. חזור לאפליקציה והדלק את המתג שוב.
-4. בטלפון B מופיע "שליטה פעילה". גע בתמונה כדי ללחוץ, להחליק או ללחוץ לחיצה ארוכה.
+**On device B:**
 
-המתג כבה בסוף כל שיתוף. אם אנדרואיד מציג "הגדרה מוגבלת": הגדרות > יישומים > CordonYX POC > שלוש הנקודות > **אפשר הגדרות מוגבלות**.
-אחרי התקנה מחדש מ-Android Studio ייתכן שצריך לכבות ולהדליק את שירות הנגישות.
+1. Type the same address in the top field.
+2. Type the 6-digit code.
+3. Press the last button (**Watch**).
 
-### בדיקות
+You should see the screen of A with a black square and a green `MASK PASS`.
 
-| # | מה עושים בטלפון B | מה אמור לקרות |
-|---|---|---|
-| 1 | לוחצים על אייקון מחוץ לריבוע | האפליקציה נפתחת ב-A, וב-B מופיע "בוצע" |
-| 2 | לוחצים בתוך הריבוע | "נחסם כאן", ושום דבר לא קורה ב-A |
-| 3 | מחליקים דרך הריבוע | נחסם |
-| 4 | מסמנים **"בדיקה: שלח גם נגיעות בתוך הריבוע"** ולוחצים בריבוע | "נחסם אצל הבעלים", וביומן של A מופיע `BLOCKED`. זו ההוכחה שהאכיפה ב-A |
-| 5 | הבעלים לוחץ ב-A בתוך המסגרת | עובד כרגיל |
-| 6 | הבעלים מכבה את המתג | השליטה נעצרת, הצפייה נמשכת |
+## Step 5: Control the screen
 
-### מגבלות
-- תנועה מתבצעת ב-A רק אחרי שמרימים את האצבע ב-B, כי קודם בודקים את כל המסלול. לכן גרירה לא נראית בזמן אמת.
-- אצבע אחת בלבד, בלי צביטה. הקלדה נעשית בלחיצה על המקלדת שמופיעה ב-A, ומקשים שמתחת לריבוע חסומים.
-- גם כאן נחסם מקום ולא תוכן: העוזר יכול לגלול כפתור אל מחוץ לריבוע וללחוץ עליו.
-- מחוץ לריבוע העוזר יכול לעשות כמעט הכול, כולל להיכנס להגדרות. הפעל שליטה רק מול אדם שסומכים עליו, וכבה את שירות הנגישות בסיום הבדיקות.
-- הנעילה חוסמת שליטה: כשהמכשיר נעול נגיעות נדחות.
+**On device A, while sharing:**
 
-## 4. רשימת בדיקות
+1. Turn on the switch (**Allow control**).
+2. The first time, the Accessibility page opens. Turn on the **CordonYX** service.
+3. Go back to the app and turn on the switch again.
 
-| # | מה עושים | מה אמור לקרות |
-|---|---|---|
-| 1 | מתחברים | טלפון B מציג את המסך עם ריבוע שחור, צמוד למסגרת הכתומה |
-| 2 | מסתכלים על טלפון A | המסך מלא, בלי הסתרה, עם מסגרת כתומה |
-| 3 | בטלפון A עוברים למסך הבית, לדפדפן ולמצלמה | המסגרת והריבוע נשארים |
-| 4 | מקישים בתוך הריבוע בטלפון A | ההקשה עוברת לאפליקציה שמתחת |
-| 5 | מסובבים את טלפון A | טלפון B שחור לכשנייה, ואז הריבוע שוב במרכז ותואם למסגרת |
-| 6 | לא נוגעים בטלפון A, ומחברים את B רק אז | התמונה מופיעה למרות שהמסך קפוא |
-| 7 | מכבים ומדליקים את השרת בזמן שיתוף | החיבור נוצר מחדש לבד |
+Now you can tap and swipe on the picture on device B. When you finish testing, turn off the CordonYX service.
 
-### הוכחה שהתוכן לא נשלח לטלפון B
-1. **בדיקות אוטומטיות.** ב-Android Studio, לחיצה ימנית על `MaskTest` ואז Run. הבדיקה `differentHiddenContentGivesIdenticalFrames` לוקחת שני פריימים שנבדלים רק מתחת לריבוע, ומראה שאחרי ההסתרה הם זהים בכל בית. כלומר, ממה שנשלח אי אפשר להסיק מה היה מתחת.
-2. **מדידה בטלפון B.** מעל הווידאו מופיע `MASK PASS` בירוק. האפליקציה מודדת את הפיקסלים שהתקבלו מהרשת אחרי הפענוח, לפני שמשהו מצויר. `inside` צריך להיות סביב 16 (שחור), ו-`outside` בטווח רחב.
-3. **ניסוי ביקורת.** ב-`MaskingCapturerObserver.kt` החלף זמנית את `box` האחרון בקריאה ל-`paintBlack` ב-`Box(0, 0, 0, 0)` והתקן על טלפון A. בטלפון B צריך להופיע `MASK FAIL` באדום. זה מראה שהמדידה באמת מזהה דליפה. **החזר את הקוד בסיום.**
+## Check that it works
 
-הקלטת תעבורה ב-Wireshark לא תעזור כאן, כי WebRTC מצפין את הווידאו.
-
-## 5. תשובות למנחה
-
-### האם צריך אישור מחדש בכל שיתוף?
-**כן.** לפי התיעוד של אנדרואיד נדרשת הסכמה לפני כל סשן. ב-Android 14 ומעלה, ניסיון להשתמש שוב באותו אישור זורק `SecurityException`. אם העוזר מתנתק וחוזר באותו סשן, אין צורך באישור חדש, כי הצילום לא נעצר.
-
-**איך בודקים:** התחל שיתוף, עצור, והתחל שוב. חלון האישור מופיע שוב. אחר כך, בזמן שיתוף, צא ממסך הצפייה בטלפון B והיכנס שוב עם אותו קוד. אין חלון אישור.
-
-### האם יש מגבלת זמן? מה קורה ברקע ובכיבוי מסך?
-
-| מצב | מה ידוע מהתיעוד | איך בודקים |
-|---|---|---|
-| שיתוף ארוך | לא מתועדת מגבלת זמן ל-`mediaProjection`. מגבלת 6 השעות ב-Android 15 היא רק לשירותים מסוג `dataSync` ו-`mediaProcessing` | להשאיר שעתיים, עם מסך דלוק. היומן כותב `Still sharing` כל דקה |
-| אפליקציה ברקע | הצילום נמשך, כי הוא רץ ב-Foreground Service | לעבור לאפליקציה אחרת ל-10 דקות |
-| נעילת מסך | ב-Android 15 QPR1 ומעלה המערכת עוצרת את השיתוף, וצריך אישור חדש | ללחוץ על כפתור ההפעלה. ביומן: `SCREEN_OFF` ואז `Android ended the screen capture` |
-| מסך כבוי בלי נעילה, או גרסה ישנה יותר | **לא מצאתי תיעוד ברור.** ייתכן הבדל בין יצרנים | אותה בדיקה, ולרשום אם הופיעה ההודעה `ended` |
-| אפליקציה אחרת מתחילה צילום | השיתוף שלנו נעצר | להפעיל את מקליט המסך |
-
-יצרנים מסוימים (Xiaomi, Samsung ואחרים) עלולים לסגור אפליקציות ברקע כדי לחסוך סוללה. אם השיתוף נעצר לבד, הגדר לאפליקציה "ללא הגבלת סוללה" ובדוק שוב. רשום בכל בדיקה את הדגם ואת גרסת האנדרואיד.
-
-הלוג המלא נמצא ב-Logcat, עם הסינון `tag:CordonYX`.
-
-## 6. מגבלות שכדאי לדווח עליהן
-
-- **הריבוע מסתיר מקום, לא תוכן.** גלילה, אנימציה או מסך "אפליקציות אחרונות" יכולים להוציא את אותו תוכן מהריבוע, והעוזר יראה אותו. זו המגבלה החשובה ביותר להמשך הפרויקט.
-- **המסגרת עצמה נראית גם בטלפון B**, כי היא חלק מהמסך. זה נוח לבדיקת ההתאמה.
-- **מסכי מערכת מסוימים מסתירים overlays**, למשל מסכי הרשאות. המסגרת תיעלם שם זמנית, אבל ההסתרה בשידור נמשכת.
-- **אפליקציות מוגנות** (בנקים, סיסמאות) עשויות להופיע שחורות לגמרי בטלפון B. זו הגנה של אנדרואיד ולא שלנו.
-- **האיתות לא מוצפן** (`ws://`). מי ששולט ברשת יכול להתחזות לצד השני. במוצר אמיתי צריך `wss://` ואימות זהות.
-- **ברשתות ציבוריות, ולעתים גם במכללה**, הנתב חוסם תקשורת בין מכשירים. לבדיקות השתמש בנתב ביתי או בנקודה חמה.
-
-## 7. פתרון תקלות
-
-| תופעה | מה לבדוק |
+| Do this | This should happen |
 |---|---|
-| "אין חיבור לשרת" | הבדיקה בדפדפן מסעיף ב. אם נכשלת: חומת אש, כתובת שגויה או רשת אחרת |
-| "אין שיתוף פעיל עם הקוד הזה" | בטלפון A צריך להופיע ביומן `Connected to the signaling server` |
-| `WebRTC: FAILED` | הנתב חוסם תקשורת בין טלפונים. נסה רשת אחרת |
-| "כבר מחובר עוזר" אחרי ניתוק פתאומי | המתן כ-10 שניות ונסה שוב |
-| כל התמונה שחורה | חפש ביומן `not the screen`. ודא ששותף כל המסך ולא אפליקציה אחת |
-| האפליקציה קורסת | שלח את השורות האדומות מ-Logcat |
+| Open other apps on A | The frame and the black square stay |
+| On B, tap outside the square | The tap happens on A |
+| On B, tap inside the square | Nothing happens on A |
+| On A, tap inside the frame | Works normally |
 
-</div>
+## How it works
+
+- Device A paints the square black **before** the video is sent. The hidden picture never reaches device B.
+- Device A checks every touch from device B and blocks touches in the square.
+- Video and touches go directly between the devices and are encrypted (WebRTC). The server only connects the devices.
+
+## Limits
+
+- The square hides a place on the screen, not specific content. Content that scrolls out of the square can be seen and touched.
+- Outside the square, the helper can do almost anything. Use it only with someone you trust.
+- The connection to the server is not encrypted. This is a POC, not a finished product.
+
+## Problems
+
+| Problem | Solution |
+|---|---|
+| The server page does not open on the device | Check the address, the Wi-Fi and the firewall. If it still fails, use a phone hotspot |
+| Android Studio does not show the device | Unlock it, approve USB debugging, or try another cable |
+| `INSTALL_FAILED_USER_RESTRICTED` | Turn on **Install via USB** in Developer options |
+| No 6-digit code | Allow "display over other apps" and press Start again |
+| "Restricted setting" message | Settings > Apps > CordonYX POC > three dots > **Allow restricted settings** |
